@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="bg">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+    <title>💶 Euro RESTO — Смесено плащане с курс</title>
+    <script src="https://cdn.tailwindcss.com?v=1.2"></script>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.development.js?v=1.2"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js?v=1.2"></script>
+<script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js?v=1.2"></script>
+  </head>
+
+  <body class="bg-gray-100 p-6">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect, useMemo, useRef } = React;
+
+      function EuroChangeCalculator() {
+        const DEFAULT_RATE = 1.95583;
+
+        const [amountBGN, setAmountBGN] = useState("");
+        const [amountEUR, setAmountEUR] = useState("");
+        const [priceEUR, setPriceEUR] = useState("");
+        const [useFixedRate, setUseFixedRate] = useState(true);
+        const [rate, setRate] = useState(DEFAULT_RATE);
+        const [roundMode, setRoundMode] = useState("cent");
+
+        const firstInputRef = useRef(null);
+        const secondInputRef = useRef(null);
+        const thirdInputRef = useRef(null);
+
+        // Фокус върху първото поле
+        useEffect(() => {
+          firstInputRef.current?.focus();
+        }, []);
+
+        // Изчистване с Esc
+        useEffect(() => {
+          const handleKeyDown = (e) => {
+            if (e.key === "Escape") {
+              setAmountBGN("");
+              setAmountEUR("");
+              setPriceEUR("");
+              firstInputRef.current?.focus();
+            }
+          };
+          window.addEventListener("keydown", handleKeyDown);
+          return () => window.removeEventListener("keydown", handleKeyDown);
+        }, []);
+
+        function parseNumberInput(v) {
+          if (v === null || v === undefined || v === "") return NaN;
+          const normalized = String(v).replace(/\s+/g, "").replace(/,/g, ".");
+          return Number(normalized);
+        }
+
+        // Пресмятане на общо дадено в евро
+        const totalEUR = useMemo(() => {
+          const bgn = parseNumberInput(amountBGN);
+          const eur = parseNumberInput(amountEUR);
+          const r = parseNumberInput(rate);
+          const total = (isNaN(bgn) ? 0 : bgn / r) + (isNaN(eur) ? 0 : eur);
+          return total;
+        }, [amountBGN, amountEUR, rate]);
+
+        // Ресто
+        const changeEUR = useMemo(() => {
+          const p = parseNumberInput(priceEUR);
+          if (isNaN(p) || isNaN(totalEUR)) return NaN;
+          return totalEUR - p;
+        }, [totalEUR, priceEUR]);
+
+        // Закръгляне
+        const roundedChangeEUR = useMemo(() => {
+          if (isNaN(changeEUR)) return NaN;
+          return roundMode === "cent"
+            ? Math.round(changeEUR * 100) / 100
+            : Math.round(changeEUR * 20) / 20;
+        }, [changeEUR, roundMode]);
+
+        // Ресто в лева
+        const changeBGN = useMemo(() => {
+          const r = parseNumberInput(rate);
+          if (isNaN(roundedChangeEUR) || isNaN(r)) return NaN;
+          return roundedChangeEUR * r;
+        }, [roundedChangeEUR, rate]);
+
+        function formatCurrency(value, currency = "EUR") {
+          if (isNaN(value)) return "—";
+          return new Intl.NumberFormat("bg-BG", {
+            style: "currency",
+            currency,
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }).format(value);
+        }
+
+        return (
+          <div className="max-w-md mx-auto bg-white p-6 rounded-2xl shadow ">
+            <h1 className="text-2xl font-bold mb-4 text-center bg-purple-200">
+              💶 Euro RESTO
+            </h1>
+
+            <div className="flex flex-col gap-4 mb-6  bg-gray-200">
+              <label className="flex flex-col">
+                <span className="text-sm font-medium">Дадено в лева (BGN)</span>
+                <input
+                  ref={firstInputRef}
+                  value={amountBGN}
+                  onChange={(e) => setAmountBGN(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") secondInputRef.current.focus();
+                  }}
+                  inputMode="decimal"
+                  className="mt-1 p-2 border rounded-lg text-base"
+                  placeholder="лева"
+                />
+              </label>
+
+
+              <label className="flex flex-col">
+                <span className="text-sm font-medium text-blue-600">Дадено в евро (EUR)</span>
+                <input
+                  ref={secondInputRef}
+                  value={amountEUR}
+                  onChange={(e) => setAmountEUR(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") thirdInputRef.current.focus();
+                  }}
+                  inputMode="decimal"
+                  className="mt-1 p-2 border rounded-lg text-base"
+                  placeholder="евро"
+                />
+              </label>
+
+              <label className="flex flex-col">
+                <span className="text-sm font-medium text-fuchsia-500">Стойност в ЕВРО (EUR)</span>
+                <input
+                  ref={thirdInputRef}
+                  value={priceEUR}
+                  onChange={(e) => setPriceEUR(e.target.value)}
+                  inputMode="decimal"
+                  className="mt-1 p-2 border rounded-lg text-base"
+                  placeholder="евро"
+                />
+              </label>
+            </div>
+
+ {/* Резултат */}
+            <div className="bg-gray-50 p-4 rounded-lg border">
+              <div className="text-sm font-bold text-green-600">Общо дадено (в евро):</div>
+              <div className="text-lg font-medium mb-2">
+                {isNaN(totalEUR) ? "—" : totalEUR.toFixed(2)} €
+              </div>
+
+              <div className="text-sm font-bold text-red-500">Ресто:</div>
+              <div className="text-2xl font-bold text-red-600 whitespace-pre-line">
+  {isNaN(roundedChangeEUR)
+    ? "—"
+    : roundedChangeEUR < 0
+      ? "Трябват още пари!!!"
+      : `${roundedChangeEUR.toFixed(2)} €\n≈ ${changeBGN.toFixed(2)} лв`}
+
+
+<footer className="mt-6 text-xs text-gray-500 text-center">
+             <button
+                  onClick={() => {
+                    setAmountBGN("");
+                    setPriceEUR("");
+                  }}
+                  className="px-4 py-2 bg-gray-200 rounded-lg"
+                >
+                  Изтрий
+                </button>
+или натиснете <kbd>Esc</kbd>, за да изчистите всички полета.<br />
+</footer>
+
+
+</div>
+
+	      
+            </div>
+
+            {/* Блок за курс и закръгляне */}
+            <div className="mb-4 p-4 bg-gray-50 rounded-lg">
+              <div className="flex items-center justify-between mb-2">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={useFixedRate}
+                    onChange={(e) => setUseFixedRate(e.target.checked)}
+                  />
+                  <span className="text-sm">Използвай фиксиран курс (1 € = 1.95583 BGN)</span>
+                </label>
+                <div className="text-sm text-gray-500">Курс: {rate}</div>
+              </div>
+
+              <label className="flex flex-col mt-2">
+                <span className="text-sm font-medium">Курс (EUR ↔ BGN)</span>
+                <input
+                  value={rate}
+                  onChange={(e) => setRate(e.target.value)}
+                  disabled={useFixedRate}
+                  inputMode="decimal"
+                  className={`mt-1 p-2 border rounded-lg ${useFixedRate ? "bg-gray-100" : ""}`}
+                />
+                <span className="text-xs text-gray-500 mt-1">
+                  * Можете да отключите и въведете друг курс, ако желаете.
+                </span>
+              </label>
+            </div>
+
+           
+
+            <footer className="mt-6 text-xs text-gray-500 text-center">
+              Версия 1.2 — Смесено плащане. © 2025 Ангелина Христова
+            </footer>
+          </div>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<EuroChangeCalculator />);
+    </script>
+  </body>
+</html>
+
+
+
